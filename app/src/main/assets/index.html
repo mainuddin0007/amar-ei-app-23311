@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>AgentCompany Promo Reel</title>
+    <style>
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background: #000;
+        }
+        canvas {
+            display: block;
+            width: 100vw;
+            height: 100vh;
+        }
+    </style>
+    <script src="https://unpkg.com/three@0.149.0/build/three.min.js"></script>
+</head>
+<body>
+    <script>
+        const DURATION = 20;
+        window.parent && parent.postMessage({ type: 'agentco-record', sec: DURATION }, '*');
+
+        const scene = new THREE.Scene();
+        scene.fog = new THREE.FogExp2(0x050510, 0.015);
+
+        const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
+        camera.position.set(0, 0, 15);
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.shadowMap.enabled = true;
+        document.body.appendChild(renderer.domElement);
+
+        // লাইটিং
+        const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+        scene.add(ambientLight);
+
+        const pointLight1 = new THREE.PointLight(0x00ffff, 2, 50);
+        pointLight1.position.set(5, 5, 5);
+        scene.add(pointLight1);
+
+        const pointLight2 = new THREE.PointLight(0xff00ff, 2, 50);
+        pointLight2.position.set(-5, -5, 5);
+        scene.add(pointLight2);
+
+        // ব্যাকগ্রাউন্ড পার্টিকেলস
+        const particlesGeometry = new THREE.BufferGeometry();
+        const particlesCount = 800;
+        const posArray = new Float32Array(particlesCount * 3);
+
+        for(let i = 0; i < particlesCount * 3; i++) {
+            posArray[i] = (Math.random() - 0.5) * 40;
+        }
+
+        particlesGeometry.setAttribute('position', new THREE.BufferAttribute(posArray, 3));
+        const particlesMaterial = new THREE.PointsMaterial({
+            size: 0.08,
+            color: 0x00ffff,
+            transparent: true,
+            opacity: 0.8
+        });
+        const particlesMesh = new THREE.Points(particlesGeometry, particlesMaterial);
+        scene.add(particlesMesh);
+
+        // সেন্ট্রাল 3D অবজেক্ট (টোরুস কনাট)
+        const geometry = new THREE.TorusKnotGeometry(2, 0.6, 128, 32);
+        const material = new THREE.MeshStandardMaterial({
+            color: 0x2222ff,
+            metalness: 0.9,
+            roughness: 0.1,
+            wireframe: false
+        });
+        const torusKnot = new THREE.Mesh(geometry, material);
+        scene.add(torusKnot);
+
+        // ক্যানভাস টেক্সচার দিয়ে ডায়নামিক টেক্সট লেয়ার
+        function createTextTexture(text, color) {
+            const canvas = document.createElement('canvas');
+            canvas.width = 1024;
+            canvas.height = 256;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = 'rgba(0,0,0,0)';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.font = 'bold 60px Arial';
+            ctx.fillStyle = color;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(text, canvas.width / 2, canvas.height / 2);
+            
+            const texture = new THREE.CanvasTexture(canvas);
+            return texture;
+        }
+
+        const textMaterial = new THREE.MeshBasicMaterial({
+            map: createTextTexture('NEXT-GEN AI APP', '#00ffff'),
+            transparent: true
+        });
+        const textGeometry = new THREE.PlaneGeometry(8, 2);
+        const textMesh = new THREE.Mesh(textGeometry, textMaterial);
+        textMesh.position.set(0, -5, 0);
+        scene.add(textMesh);
+
+        // ওয়েব অডিও API দিয়ে সাউন্ড ইফেক্ট জেনারেশন
+        let audioCtx = null;
+        function playCinematicSound() {
+            try {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                
+                // বেস ড্রোন অডিও
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(60, audioCtx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(120, audioCtx.currentTime + DURATION);
+
+                gain.gain.setValueAtTime(0.15, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + DURATION);
+
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start();
+                osc.stop(audioCtx.currentTime + DURATION);
+            } catch(e) {
+                console.log("Audio context blocked");
+            }
+        }
+        
+        // প্রথম ক্লিকের পর বা অটো রান
+        setTimeout(playCinematicSound, 500);
+
+        const clock = new THREE.Clock();
+
+        function animate() {
+            requestAnimationFrame(animate);
+            const elapsedTime = clock.getElapsedTime();
+
+            if (elapsedTime <= DURATION) {
+                // ক্যামেরা সিনেমাটিক মুভমেন্ট (Dolly & Orbit)
+                camera.position.x = Math.sin(elapsedTime * 0.3) * 6;
+                camera.position.y = Math.cos(elapsedTime * 0.2) * 3;
+                camera.position.z = 15 - (elapsedTime * 0.2);
+                camera.lookAt(0, 0, 0);
+
+                // অবজেক্ট রোটেশন
+                torusKnot.rotation.x = elapsedTime * 0.5;
+                torusKnot.rotation.y = elapsedTime * 0.7;
+
+                // পার্টিকেল অ্যানিমেশন
+                particlesMesh.rotation.y = elapsedTime * 0.05;
+
+                // টেক্সট পজিশন অ্যানিমেশন
+                if(elapsedTime < 5) {
+                    textMesh.position.y = THREE.MathUtils.lerp(textMesh.position.y, -3.5, 0.05);
+                } else if(elapsedTime > 15) {
+                    textMesh.material.map = createTextTexture('DOWNLOAD NOW!', '#ff00ff');
+                    textMesh.material.needsUpdate = true;
+                }
+            }
+
+            renderer.render(scene, camera);
+        }
+
+        animate();
+
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+    </script>
+</body>
+</html>
